@@ -14,7 +14,8 @@ export class OpenedBuyOrderService {
   private readonly apiUrl = inject(ORDENS_COMPRA_API_URL).replace(/\/+$/, '');
 
   getOpenedBuyOrders(): Observable<OpenedBuyOrderRaw[]> {
-    return this.httpClient.get<OrdersApiResponse | OpenedBuyOrderRaw[]>('/api/quotation-maps/opened-purchase-orders/').pipe(
+    const url = `${environment.apiUrl}/quotation-maps/opened-purchase-orders/`;
+    return this.httpClient.get<OrdersApiResponse | OpenedBuyOrderRaw[]>(url).pipe(
       map((response) => {
         if (Array.isArray(response)) return response;
         if (response.status === 'error') throw new Error(response.message || 'Não foi possível consultar as ordens.');
