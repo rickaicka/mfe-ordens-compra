@@ -50,8 +50,8 @@ export class OcPdfViewer {
     this.dialog().nativeElement.showModal();
     try {
       const [pdfjs, worker, data] = await Promise.all([
-        import('pdfjs-dist/legacy/build/pdf.mjs'),
-        import('pdfjs-dist/legacy/build/pdf.worker.min.mjs'),
+        import('./pdfjs-local/pdf.mjs'),
+        import('./pdfjs-local/pdf.worker.min.mjs'),
         blob.arrayBuffer(),
       ]);
       if (generation !== this.generation) return;
@@ -62,8 +62,10 @@ export class OcPdfViewer {
       if (generation !== this.generation) return;
       this.total.set(this.document.numPages);
       await this.draw(1);
-    } catch {
-      if (generation === this.generation) this.status.set('Não foi possível visualizar este PDF.');
+    } catch (error) {
+      if (generation !== this.generation) return;
+      console.error('Falha ao abrir o PDF da OC', error);
+      this.status.set('Não foi possível visualizar este PDF.');
     }
   }
 
