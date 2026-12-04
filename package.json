@@ -29,6 +29,7 @@
     "@softarc/native-federation-node": "^3.3.4",
     "es-module-shims": "^1.5.12",
     "ionicons": "8.0.13",
+    "pdfjs-dist": "4.10.38",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.15.0"

@@ -1,5 +1,5 @@
 import { NgClass } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import {
@@ -21,12 +21,15 @@ import { normalizeOrder, OpenedBuyOrder } from '../../models/opened-buy-order.mo
 import { OpenedBuyOrderService } from '../../opened-buy-order.service';
 import {HubIconComponent} from '@daruix/hub-ui';
 
+import { OcPdfViewer } from './oc-pdf-viewer';
+
 type OrderFilterType = '' | 'type_pc' | 'type_date';
 
 @Component({
   selector: 'app-ordens-compra',
   standalone: true,
   imports: [
+    OcPdfViewer,
     ReactiveFormsModule,
     NgClass,
     IonAccordion,
@@ -48,8 +51,7 @@ type OrderFilterType = '' | 'type_pc' | 'type_date';
 export class OrdensCompraPage {
   private readonly service = inject(OpenedBuyOrderService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly pdfUrls = new Set<string>();
-  private pendingPopup: Window | null = null;
+  private readonly pdfViewer = viewChild.required(OcPdfViewer);
 
   readonly loading = signal(false);
   readonly error = signal('');
@@ -69,11 +71,6 @@ export class OrdensCompraPage {
   });
 
   constructor() {
-    this.destroyRef.onDestroy(() => {
-      this.pendingPopup?.close();
-      for (const url of this.pdfUrls) URL.revokeObjectURL(url);
-    });
-
     this.atualizar();
   }
 
@@ -207,12 +204,6 @@ export class OrdensCompraPage {
     this.pdfError.set('');
     this.downloading.set(this.orderKey(order));
 
-    // O popup precisa ser criado durante o clique para não ser bloqueado
-    // quando a resposta HTTP do PDF chegar.
-    const popup = window.open('about:blank', '_blank');
-    if (popup) popup.opener = null;
-    this.pendingPopup = popup;
-
     this.service
       .getOCPDF(order.pc_number, order.cod)
       .pipe(
@@ -231,31 +222,8 @@ export class OrdensCompraPage {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: (blob) => {
-          try {
-            const pdf = new Blob([blob], { type: 'application/pdf' });
-            const url = URL.createObjectURL(pdf);
-            this.pdfUrls.add(url);
-
-            if (popup && !popup.closed) {
-              popup.location.href = url;
-            } else {
-              const link = document.createElement('a');
-              link.href = url;
-              link.download = `OC-${order.pc_number}-${order.cod}.pdf`;
-              link.click();
-            }
-
-            this.pendingPopup = null;
-          } catch {
-            popup?.close();
-            this.pendingPopup = null;
-            this.pdfError.set('O servidor não retornou um PDF válido.');
-          }
-        },
+        next: (blob) => { void this.pdfViewer().open(blob, String(order.cod)); },
         error: (requestError: { status?: number; message?: string }) => {
-          popup?.close();
-          this.pendingPopup = null;
           this.pdfError.set(
             requestError.message === 'invalid-pdf'
               ? 'O servidor não retornou um PDF válido.'
