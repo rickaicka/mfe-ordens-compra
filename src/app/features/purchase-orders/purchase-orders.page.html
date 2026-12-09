@@ -1,0 +1,282 @@
+<section class="oc-page" [attr.aria-busy]="busy">
+  @if (error) { <p class="oc-error" role="alert">{{ error }}</p> }
+  @if (notice) { <p class="oc-hint" role="status">{{notice}}</p> }
+  @switch (mode) {
+    @case ('list') {
+      @if (canApproveChanges) {
+        <div class="oc-actions"><drx-button variant="tertiary" [disabled]="busy" (click)="pendingApprovals()" [font]="'gothic'">{{ showingPendingApprovals ? 'Todas as OCs' : 'Aprovações pendentes' }}</drx-button></div>
+      }
+      <drx-data-table mode="server" [rows]="orders" [columns]="cols" [actions]="actions" [rowKey]="key"
+        [total]="count" [page]="query.page" [pageSize]="query.pageSize" [loading]="busy" [search]="query.search"
+        [filters]="query.filters" [sort]="query.sort" searchPlaceholder="Pesquisar por OC, PC, obra ou fornecedor"
+        [primaryActionLabel]="canCreate ? 'Nova OC' : ''" primaryActionIcon="circle-plus"
+        (primaryAction)="newOrder()" (queryChange)="load($event)" (rowAction)="rowAction($event)" />
+      <p class="oc-hint">Listagem de todas as OCs emitidas no Hub. O histórico em aberto do legado permanece na funcionalidade OCs em aberto.</p>
+    }
+    @case ('new') {
+
+      <header class="oc-header"><div><h2 class="drx-font-gothic-title-md bold-font">{{ editing ? 'Alterar ' + order?.code : 'Nova Ordem de Compra' }}</h2><p>{{ editing ? 'Alteração autorizada · Aplicação conforme a alçada' : 'Emissão avulsa · O número será gerado ao salvar.' }}</p></div><drx-button variant="tertiary" (click)="back()" [font]="'gothic'">Voltar</drx-button></header>
+      <div [attr.inert]="busy ? '' : null" class="oc-body">
+        <drx-tabs [tabs]="tabs" [activeId]="tab" (activeIdChange)="tab = $event ?? 'dados'" ariaLabel="Seções da ordem de compra" />
+        @switch (tab) {
+          @case ('dados') {
+            <drx-card-square nome="Dados da ordem de compra" icone="clipboard" color="red">
+              <div class="oc-grid">
+                <drx-autocomplete [disabled]="editing" label="Centro de custo / PC *" [search]="pcSearch" [value]="pc" [displayWith]="display" [secondaryText]="secondary" [identifyBy]="identify" [pageSize]="8" [minimumSearchLength]="0" (selected)="setPc($event)" (cleared)="setPc(null)" />
+                <drx-input label="Número da OC" [value]="editing ? (order?.code || '') : 'Gerado automaticamente'" [readonly]="true" />
+                <drx-autocomplete [disabled]="editing" class="oc-wide" label="Fornecedor *" [search]="supplierSearch" [value]="supplier" [displayWith]="display" [secondaryText]="secondary" [identifyBy]="identify" [pageSize]="8" [minimumSearchLength]="0" (selected)="setSupplier($event)" (cleared)="setSupplier(null)" />
+                <drx-input label="Contato" [(value)]="contact" />
+                <drx-input label="Telefone" mask="phone" [(value)]="phone" />
+                <drx-autocomplete class="oc-wide" label="Contrato de mão de obra (opcional)" [disabled]="!pc" [search]="contractSearch" [value]="contract" [displayWith]="display" [secondaryText]="secondary" [identifyBy]="identify" [pageSize]="8" [minimumSearchLength]="0" (selected)="contract = $event" (cleared)="contract = null" hint="Contratos do PC, independentemente do fornecedor." />
+              </div>
+            </drx-card-square>
+            <drx-card-square nome="Faturamento, cobrança e entrega" icone="truck" color="red">
+              <p class="oc-hint">Os dados comerciais da proposta são preenchidos ao selecionar o PC. Você pode alterá-los para esta OC. Se deixar um campo vazio, será utilizado o cadastro da proposta.</p>
+              <div class="oc-grid">
+                <drx-textarea label="Faturado para (alternativo)" [(value)]="invoiceAddress" />
+                <drx-textarea label="Pagador / cobrança (alternativo)" [(value)]="billingAddress" />
+                <drx-textarea label="Local de entrega (alternativo)" [(value)]="deliveryAddress" />
+                <drx-input label="Horário de entrega" [(value)]="deliveryTime" />
+              </div>
+            </drx-card-square>
+            <drx-card-square nome="Informações complementares" icone="file-text" color="red">
+              <div class="oc-grid"><drx-input label="CNO" [(value)]="cno" /><drx-input label="Garantia" [(value)]="warranty" /><drx-input label="Medição" [(value)]="measurement" /></div>
+            </drx-card-square>
+            <div class="oc-next"><drx-button (click)="tab = 'itens'" [font]="'gothic'">Continuar para itens</drx-button></div>
+          }
+          @case ('itens') {
+            <drx-card-square nome="Relação de itens" icone="list-tree" color="red">
+              <p class="oc-hint">Alíquotas opcionais por item, de 0 a 100%. ICMS incluso no preço; IPI acrescentado ao total da OC.</p>
+              @if (headerTaxes) { <p class="oc-hint">OC antiga com impostos no cabeçalho: valores originais preservados; mantenha alíquotas por item em branco.</p> }
+              <drx-editable-table class="oc-items-table" [rows]="rows" (rowsChange)="rows = $event"
+                [(draft)]="draft" [columns]="columns" [rowKey]="rowKey" [createDraft]="createDraft"
+                [toDraft]="toDraft" [createRow]="createRow" [updateRow]="updateRow" [validate]="validate"
+                [isDraftEmpty]="isDraftEmpty" duplicateStrategy="allow" [busy]="busy"
+                responsiveLayout="scroll" emptyText="Nenhum item adicionado à ordem de compra."
+                addLabel="Adicionar item" saveLabel="Salvar item" ariaLabel="Itens da OC">
+                <ng-template drxEditableCell="description" let-row>
+                  <span class="oc-item-name">{{ $any(row).description }}</span>
+                </ng-template>
+                <ng-template drxEditableEditor="description" let-d let-patch="patch">
+                  <div class="oc-editor" drxEditableAutofocus drxEditableNextOnEnter>
+                    @if (editing && d.source_index != null && !d.catalog_id) { <p class="oc-hint">{{ d.description }}</p> }
+                    <drx-autocomplete label="" placeholder="Busque uma composição, um serviço ou um insumo..."
+                      [search]="catalogSearch" [value]="catalogOption(d)"
+                      [displayWith]="itemDisplay" [secondaryText]="itemSecondary" [identifyBy]="itemIdentify"
+                      [pageSize]="20" [minimumSearchLength]="2" [clearable]="true"
+                      (selected)="pickItem($event, patch)" (cleared)="clearItem(patch)" />
+                  </div>
+                </ng-template>
+                <ng-template drxEditableEditor="unit" let-d let-patch="patch">
+                  <drx-input placeholder="Un." [value]="d.unit" (valueChange)="patch({unit:$event})" drxEditableNextOnEnter />
+                </ng-template>
+                <ng-template drxEditableEditor="quantity" let-d let-patch="patch">
+                  <drx-input inputMode="decimal" [value]="d.quantity" (valueChange)="patch({quantity:decimalPt($event)})" drxEditableNextOnEnter />
+                </ng-template>
+                <ng-template drxEditableEditor="price" let-d let-patch="patch">
+                  <drx-input inputMode="decimal" placeholder="0,00" [value]="d.price" (valueChange)="patch({price:decimalPt($event)})" drxEditableNextOnEnter />
+                </ng-template>
+                <ng-template drxEditableEditor="icms_rate" let-d let-patch="patch">
+                  <drx-input inputMode="decimal" placeholder="Não informado" [value]="d.icms_rate" (valueChange)="patch({icms_rate:rateInput($event)})" drxEditableNextOnEnter />
+                </ng-template>
+                <ng-template drxEditableEditor="ipi_rate" let-d let-patch="patch">
+                  <drx-input inputMode="decimal" placeholder="Não informado" [value]="d.ipi_rate" (valueChange)="patch({ipi_rate:rateInput($event)})" drxEditableNextOnEnter />
+                </ng-template>
+                <ng-template drxEditableEditor="notes" let-d let-patch="patch">
+                  <drx-input [value]="d.notes" (valueChange)="patch({notes:$event})" drxEditableCommitOnEnter />
+                </ng-template>
+              </drx-editable-table>
+              @if (!isDraftEmpty(draft)) { <p class="oc-hint">Confirme ou cancele o item em edição antes de salvar a OC.</p> }
+            </drx-card-square>
+            <div class="oc-items-total">
+              <drx-card-square>
+                <div class="oc-summary-value">
+                  <span class="drx-font-quicksand-body-sm bolder-font">Subtotal dos itens</span>
+                  <strong class="drx-font-gothic-body-md bold-font">{{ fmt(subtotal) }}</strong>
+                </div>
+              </drx-card-square>
+            </div>
+            <div class="oc-next"><drx-button (click)="tab = 'valores'" [font]="'gothic'">Continuar para valores</drx-button></div>
+          }
+          @case ('valores') {
+            <drx-card-square nome="Valores da ordem de compra" icone="calculator" color="red">
+              <div class="oc-grid">
+                <drx-input label="Frete (R$)" inputMode="decimal" placeholder="0,00" [value]="freight" (valueChange)="freight = moneyMask($event)" />
+                <drx-input label="Desconto (R$)" inputMode="decimal" placeholder="0,00" [value]="discount" (valueChange)="discount = moneyMask($event)" />
+                <drx-input label="Outros impostos / despesas (R$)" inputMode="decimal" placeholder="0,00" [value]="other" (valueChange)="other = moneyMask($event)" />
+                <drx-input label="IPI adicional (R$)" inputMode="decimal" placeholder="0,00" [value]="fmt(ipi)" [readonly]="true" />
+                <drx-input label="ICMS já incluído (informativo, R$)" inputMode="decimal" placeholder="0,00" [value]="fmt(icms)" [readonly]="true" />
+              </div>
+              <p class="oc-hint">Total = itens + frete + outras despesas + IPI adicional − desconto. ICMS e IPI são calculados pelas alíquotas informadas nos itens. O ICMS não é somado novamente.</p>
+            </drx-card-square>
+            <div class="oc-items-total oc-values-totals" aria-live="polite" aria-atomic="true">
+              <drx-card-square>
+                <div class="oc-summary-value">
+                  <span class="drx-font-quicksand-body-sm bolder-font">Subtotal dos itens</span>
+                  <strong class="drx-font-gothic-body-md bold-font">{{ fmt(subtotal) }}</strong>
+                </div>
+              </drx-card-square>
+              <drx-card-square>
+                <div class="oc-summary-value">
+                  <span class="drx-font-quicksand-body-sm bolder-font">Total da OC</span>
+                  <strong class="drx-font-gothic-body-md bold-font" [class.oc-total-negative]="total < 0">{{ fmt(total) }}</strong>
+                </div>
+              </drx-card-square>
+            </div>
+            <drx-card-square nome="Condições comerciais" icone="file-text" color="red"><div class="oc-grid">
+              <drx-select label="Condição de pagamento" [options]="paymentOptions" [(value)]="payment" />
+              <drx-calendar label="Vencimento previsto (opcional)" [(value)]="due" />
+              <drx-input label="Prazo de entrega (dias)" inputMode="numeric" placeholder="Ex.: 10" [value]="deliveryDays" (valueChange)="setDeliveryDays($event)" />
+              <drx-select label="Contagem do prazo" placeholder="" [options]="dayTypeOptions" [value]="deliveryDayType" (valueChange)="setDeliveryDayType($event)" />
+              @if (!validDeliveryDays) { <p class="oc-error oc-wide" role="alert">Informe um prazo entre 1 e 9999 dias.</p> }
+              @if (deliveryDays) {
+                <drx-input class="oc-wide" label="Previsão de entrega" value="Calculada automaticamente na emissão" [readonly]="true" />
+                <p class="oc-hint oc-wide">O prazo começa na data de emissão da OC. Dias úteis consideram finais de semana e feriados configurados no BFF.</p>
+              } @else {
+                <drx-calendar label="Previsão de entrega (opcional)" [(value)]="promised" />
+                @if (legacyDelivery) { <p class="oc-hint">Prazo cadastrado no fornecedor: {{ legacyDelivery }}</p> }
+              }
+              <drx-textarea class="oc-wide" label="Observações" [(value)]="notes" />
+            </div></drx-card-square>
+          }
+        }
+      </div>
+      @if (editing) {
+        <drx-card-square nome="Alçada da alteração" icone="calculator" color="red">
+          <div class="oc-grid">
+            <drx-input label="Valor vigente da OC" [value]="fmt(originalTotal)" [readonly]="true" />
+            <drx-input label="Novo valor proposto" [value]="fmt(total)" [readonly]="true" />
+            <drx-input label="Solicitante" [value]="order?.change?.requester || '—'" [readonly]="true" />
+            <drx-input label="Alçada atual do solicitante" [value]="fmt(approvalLimit)" [readonly]="true" />
+            <drx-input label="Impacto financeiro" [value]="impactLabel(originalTotal,total)" [readonly]="true" />
+            <drx-input label="Diferença da alteração (absoluta)" [value]="fmt(revisionDelta)" [readonly]="true" />
+          </div>
+          <p class="oc-hint" role="status">{{ exceedsLimit ? 'Acima da sua alçada: a revisão será enviada para aprovação. A OC vigente não será modificada.' : 'Dentro da sua alçada: a revisão pode ser aplicada diretamente.' }} O BFF confirma a alçada e o valor no envio.</p>
+        </drx-card-square>
+      }
+      <p class="oc-hint" aria-live="polite">{{ valid ? (editing ? 'Revisão pronta para salvar.' : 'OC pronta para emissão.') : 'Selecione PC e fornecedor, confirme pelo menos um item e confira os valores.' }}</p>
+      <drx-save-footer [disabled]="!valid || busy" [saving]="busy" [saveLabel]="editing ? (exceedsLimit ? 'Enviar para aprovação' : 'Salvar revisão') : 'Emitir OC'" [saveAndContinueLabel]="editing ? (exceedsLimit ? 'Enviar e visualizar' : 'Salvar e visualizar') : 'Emitir e visualizar'" (cancel)="back()" (save)="save(false)" (saveAndContinue)="save(true)" />
+    }
+    @case ('detail') {
+      @if (order; as o) {
+        <header class="oc-header">
+          <div>
+            <h2 class="drx-font-gothic-title-md bold-font">{{o.code}}</h2>
+            <p>{{o.pc}} · {{o.work}} · {{originLabel(o.origin)}} · Revisão {{o.revision}}</p>
+          </div>
+          <div class="oc-actions">
+            <drx-button variant="tertiary" (click)="back()" [font]="'gothic'">Voltar</drx-button>
+            <drx-button (click)="pdf(o)" [font]="'gothic'"><app-hub-icon name="file-text" /> Abrir / imprimir PDF</drx-button>
+          </div>
+        </header>
+        <drx-card-square nome="Controle de alterações" icone="file-text" color="red">
+          <div class="oc-change-panel">
+            @if (o.delivered_at) { <p class="oc-hint">OC entregue: edição bloqueada.</p> }
+            @if (o.change; as c) {
+              <div class="oc-change-status" role="status">{{changeLabel(c.status)}}</div>
+              <div class="oc-grid">
+                <drx-input label="Solicitante" [value]="c.requester || '—'" [readonly]="true" />
+                <drx-input label="Alçada do solicitante" [value]="changeLimit(c)" [readonly]="true" />
+                <drx-input label="Valor anterior da OC" [value]="optionalMoney(c.before_total)" [readonly]="true" />
+                <drx-input label="Valor proposto" [value]="optionalMoney(changeProposedTotal(c))" [readonly]="true" />
+                <drx-input class="oc-wide" label="Valor da alteração" [value]="changeImpact(c)" [readonly]="true" />
+              </div>
+              @if(c.status==='REVIEW') {
+                <p class="oc-hint">A revisão ultrapassou a alçada. A OC e o PDF atuais continuam vigentes até a decisão.</p>
+                @if(o.proposed_revision; as proposed) {
+                  <h3 class="drx-font-gothic-body-md bold-font">Itens da revisão proposta</h3>
+                  <drx-data-table mode="client" [rows]="proposed.lines" [columns]="detailCols" [searchable]="false" [columnFilters]="false" [pagination]="false" />
+                  <h3 class="drx-font-gothic-body-md bold-font">Outras informações alteradas</h3>
+                  @for(field of proposedTermChanges; track field.label) {
+                    <div class="oc-change-history"><strong>{{field.label}}</strong><p>Vigente: {{field.before}}</p><p>Proposto: {{field.after}}</p></div>
+                  } @empty { <p class="oc-hint">Nenhuma outra condição alterada.</p> }
+                }
+              }
+              <p>Solicitado em {{dateLabel(c.requested_at)}} · Revisão {{c.base_revision}}</p>
+              <p class="oc-change-reason">{{c.reason}}</p>
+              @if(c.decided_by) { <p>Autorização: {{c.decided_by}} · {{dateLabel(c.decided_at)}}</p> }
+              @if(o.can_decide_change) {
+                <drx-textarea label="Parecer (obrigatório para reprovar)" [(value)]="decisionNote" />
+                <div class="oc-actions">
+                  <drx-button [disabled]="busy || !decisionNote.trim()" variant="tertiary" (click)="decideChange('REJECT')" [font]="'gothic'">Reprovar</drx-button>
+                  <drx-button [disabled]="busy" (click)="decideChange('APPROVE')" [font]="'gothic'">{{ c.status==='REVIEW' ? 'Aprovar e aplicar revisão' : 'Autorizar edição' }}</drx-button>
+                </div>
+              }
+              <div class="oc-actions">
+                @if(o.can_cancel_change) { <drx-button variant="tertiary" [disabled]="busy" (click)="cancelChange()" [font]="'gothic'">Cancelar solicitação</drx-button> }
+                @if(o.can_edit_change) { <drx-button [disabled]="busy" (click)="startEdit()" [font]="'gothic'">Editar OC</drx-button> }
+                <drx-button variant="tertiary" [disabled]="busy" (click)="reloadDetail()" [font]="'gothic'">Atualizar situação</drx-button>
+              </div>
+            } @else if(o.can_request_change) {
+              <p class="oc-hint">A edição só é liberada após aprovação de Administrador ou Diretoria. Após editar, a diferença do valor será comparada à sua alçada.</p>
+              <drx-textarea label="Motivo da alteração *" [(value)]="changeReason" />
+              <div class="oc-actions"><drx-button [disabled]="busy || !changeReason.trim()" (click)="requestChange()" [font]="'gothic'">Solicitar alteração</drx-button></div>
+            } @else { <p class="oc-hint">Sem autorização de edição.</p> }
+          </div>
+        </drx-card-square>
+        <drx-card-square nome="Dados da ordem de compra" icone="clipboard" color="red"><div class="oc-grid">
+          <drx-input label="Fornecedor" [value]="o.supplier_name" [readonly]="true" />
+          <drx-input label="Emissão" [value]="dateLabel(o.created_at)" [readonly]="true" />
+          <drx-input label="Entrega prevista" [value]="dateLabel(o.promised_delivery_at)" [readonly]="true" />
+          <drx-input label="Status" [value]="statusLabel(o.status)" [readonly]="true" />
+          <drx-input label="Emitente" [value]="o.issuer || '—'" [readonly]="true" />
+          <drx-input label="Contrato" [value]="o.labor_contract_number || 'Sem contrato'" [readonly]="true" />
+          @if (o.quotation_map) { <drx-input label="Mapa de Cotação" [value]="o.quotation_map" [readonly]="true" /> }
+        </div></drx-card-square>
+        <drx-card-square nome="Itens" icone="list" color="red">
+          <drx-data-table mode="client" [rows]="o.lines || []" [columns]="detailCols" [searchable]="false" [columnFilters]="false" [pagination]="false" />
+        </drx-card-square>
+        <drx-card-square nome="Resumo financeiro" icone="calculator" color="red">
+          <div class="oc-grid">
+            <drx-input label="ICMS incluso (R$)" [value]="term(o,'icms') ? brl(term(o,'icms')) : '—'" [readonly]="true" />
+            <drx-input label="IPI adicional (R$)" [value]="term(o,'ipi') ? brl(term(o,'ipi')) : '—'" [readonly]="true" />
+            <drx-input label="Frete" [value]="brl(term(o,'freight') || '0')" [readonly]="true" />
+            <drx-input label="Desconto" [value]="brl(term(o,'discount') || '0')" [readonly]="true" />
+            <drx-input label="Outros impostos / despesas" [value]="brl(term(o,'other') || '0')" [readonly]="true" />
+          </div>
+        </drx-card-square>
+        <div class="oc-items-total" aria-label="Total da ordem de compra">
+          <drx-card-square>
+            <div class="oc-summary-value">
+              <span class="drx-font-quicksand-body-sm bolder-font">Total da OC</span>
+              <strong class="drx-font-gothic-body-md bold-font">{{ brl(o.total) }}</strong>
+            </div>
+          </drx-card-square>
+        </div>
+        <drx-card-square nome="Condições comerciais" icone="file-text" color="red"><div class="oc-grid">
+          <drx-input label="Condição de pagamento" [readonly]="true" [value]="term(o,'payment') || '—'" />
+          <drx-input label="Prazo de entrega" [readonly]="true" [value]="term(o,'delivery') || '—'" />
+          <drx-input label="Vencimento previsto" [readonly]="true" [value]="dateLabel(term(o,'due_date'))" />
+          <drx-input label="Previsão de entrega" [readonly]="true" [value]="dateLabel(o.promised_delivery_at)" />
+          <drx-textarea class="oc-wide" label="Observações" [readonly]="true" [value]="term(o,'notes')" />
+        </div></drx-card-square>
+        @if(o.changes?.length) {
+          <drx-card-square nome="Histórico de alterações" icone="file-text" color="red">
+            @for(c of o.changes; track c.id) {
+              <div class="oc-change-history">
+                <strong class="drx-font-gothic-body-md bold-font">Revisão {{c.base_revision}} · {{changeLabel(c.status)}}</strong>
+                <p>Solicitado em {{dateLabel(c.requested_at)}}</p><p class="oc-change-reason">{{c.reason}}</p>
+                <div class="oc-grid">
+                  <drx-input label="Solicitante" [value]="c.requester || '—'" [readonly]="true" />
+                  <drx-input label="Alçada do solicitante" [value]="changeLimit(c)" [readonly]="true" />
+                  <drx-input label="Valor anterior da OC" [value]="optionalMoney(c.before_total)" [readonly]="true" />
+                  <drx-input label="Valor proposto" [value]="optionalMoney(changeProposedTotal(c))" [readonly]="true" />
+                  <drx-input class="oc-wide" label="Valor da alteração" [value]="changeImpact(c)" [readonly]="true" />
+                </div>
+                @if(c.decided_by) { <p>Decisão: {{c.decided_by}} · {{dateLabel(c.decided_at)}} · {{c.decision_note}}</p> }
+                @if(c.final_decided_by) { <p>Decisão sobre a revisão: {{c.final_decided_by}} · {{dateLabel(c.final_decided_at || null)}} · {{c.final_decision_note}}</p> }
+                @if(c.cancelled_by) { <p>Cancelada por {{c.cancelled_by}} · {{dateLabel(c.cancelled_at)}}</p> }
+                @if(c.status==='APPLIED') {
+                  <p>Concluída em {{dateLabel(c.applied_at)}}</p>
+                  <div class="oc-actions"><drx-button variant="tertiary" (click)="historicalPdf(o,c,'before')" [font]="'gothic'">PDF anterior</drx-button><drx-button variant="tertiary" (click)="historicalPdf(o,c,'after')" [font]="'gothic'">PDF revisado</drx-button></div>
+                }
+              </div>
+            }
+          </drx-card-square>
+        }
+      } @else if (busy) { <p role="status">Carregando ordem de compra...</p> }
+      @else { <drx-button variant="tertiary" (click)="back()" [font]="'gothic'">Voltar à listagem</drx-button> }
+    }
+  }
+  <app-oc-pdf-viewer />
+</section>

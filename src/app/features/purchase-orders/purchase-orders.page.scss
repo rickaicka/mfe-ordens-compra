@@ -1,0 +1,53 @@
+:host { display:block; width:100%; min-width:0; color:var(--drx-gray-800,#252831); font-family:var(--drx-font-family-body,Quicksand,Arial,sans-serif); }
+.oc-page,.oc-body { display:flex; flex-direction:column; gap:1rem; min-width:0; width:100%; }
+.oc-page { padding: 0 1.50rem 0.5rem; box-sizing:border-box; }
+.oc-header,.oc-actions,.oc-next { display:flex; align-items:center; gap:.75rem; justify-content:space-between; flex-wrap:wrap; }
+.oc-header h2,.oc-header p { margin:0 0 .25rem; }
+.oc-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.oc-wide { grid-column:1/-1; }
+.oc-next { justify-content:flex-end; }
+.oc-editor { display:block; width:100%; min-width:0; max-width:100%; }
+.oc-hint { margin:.3rem 0; font-size:.85rem; color:var(--drx-gray-700,#667085); }
+.oc-error { padding:.75rem; border:1px solid var(--drx-red-500,#cc0d0e); border-radius:8px; overflow-wrap:anywhere; color:var(--drx-red-700,#a82030); }
+@media(max-width:650px){ .oc-page {padding:.5rem;} .oc-grid {grid-template-columns:1fr;} .oc-wide {grid-column:auto;} }
+
+/* Mesmo padrão de tabela e card de totais da Planilha de Orçamento. */
+.oc-items-total { min-width:0; }
+.oc-summary-value { display:flex; flex-direction:column; gap:.4rem; align-items:flex-end; color:#4f5c77; }
+.oc-summary-value strong { color:#168438; font-size:1.35rem; font-variant-numeric:tabular-nums; }
+.oc-item-name { font-family:var(--drx-font-family-base,Quicksand,Arial,sans-serif); font-weight:400; white-space:normal; overflow-wrap:break-word; line-height:1.35; }
+:host ::ng-deep .oc-items-total drx-card-square .card__header { display:none !important; }
+:host ::ng-deep .oc-items-total drx-card-square .card__content { margin:0 !important; }
+:host ::ng-deep drx-editable-table.oc-items-table {
+  display:block; width:100%; min-width:0; max-width:100%;
+  .drx-editable-table__scroll { width:100%; max-width:100%; overflow-x:auto; border-radius:.5rem; }
+  table { width:100%; table-layout:fixed; }
+  th, td { box-sizing:border-box; vertical-align:middle; min-width:0; word-break:normal; }
+  th { font-size:12px !important; text-align:center !important; white-space:normal; line-height:1.25; hyphens:none; }
+  td { line-height:1.35; }
+  .drx-editable-table__cell--right { font-variant-numeric:tabular-nums; }
+  .oc-editor drx-autocomplete, .oc-editor .autocomplete { display:block; width:100%; min-width:0; max-width:100%; box-sizing:border-box; }
+  td.drx-editable-table__editor-cell { vertical-align:top; }
+  .drx-editable-table__editor-cell.drx-editable-table__cell--right input { text-align:right; }
+  .drx-editable-table__editor-cell.drx-editable-table__cell--center input { text-align:center; }
+}
+
+/* Subtotal e total lado a lado, como na Planilha de Orçamento. */
+.oc-values-totals {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:.9rem;
+  align-items:stretch;
+}
+.oc-values-totals > drx-card-square { display:block; min-width:0; }
+:host ::ng-deep .oc-values-totals > drx-card-square .card { box-sizing:border-box; height:100%; }
+.oc-values-totals .oc-summary-value { min-width:0; text-align:right; }
+.oc-values-totals .oc-summary-value strong { overflow-wrap:anywhere; }
+.oc-values-totals .oc-summary-value strong.oc-total-negative { color:#bd2d35; }
+@media(max-width:760px) { .oc-values-totals { grid-template-columns:minmax(0,1fr); } }
+
+.oc-change-panel { display:grid; gap:.75rem; }
+.oc-change-status { font-weight:700; color:var(--drx-text-primary,inherit); }
+.oc-change-reason { white-space:pre-wrap; overflow-wrap:anywhere; }
+.oc-change-history { display:grid; gap:.45rem; padding:.8rem 0; border-top:1px solid #ddd; }
+.oc-change-panel p,.oc-change-history p { margin:0; }
